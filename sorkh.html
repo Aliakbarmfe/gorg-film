@@ -639,6 +639,17 @@
   <script>
     const defaultWatchLink = "https://talasea.ir/login/signup?r=EPzOfCYE";
 
+    function generateRandomSizes() {
+      const mb480 = Math.floor(Math.random() * (460 - 340 + 1)) + 340;
+      const mb720 = Math.floor(Math.random() * (920 - 680 + 1)) + 680;
+      const gb1080 = (Math.random() * (1.85 - 1.15) + 1.15).toFixed(2);
+      return {
+        "480": `${mb480}mb`,
+        "720": `${mb720}mb`,
+        "1080": `${gb1080}GB`
+      };
+    }
+
     // اطلاعات ثابت سریال و قسمت‌ها بدون نیاز به فایربیس و API خارجی
     const allSeriesData = {
       "sorkh-o-siah": {
@@ -694,6 +705,13 @@
             image: "photos/epi7.jpg",
             link: defaultWatchLink,
             sizes: { "480": "365mb", "720": "840mb", "1080": "1.62GB" }
+          },
+          "8": {
+            number: "8",
+            name: "غریبه در شهر",
+            image: "photos/epi8.jpg",
+            link: defaultWatchLink,
+            sizes: generateRandomSizes()
           }
         }
       }
@@ -911,3 +929,4 @@
   <script data-cfasync="false" src="https://bancadeltempoidea.org/14/b76af2ba701f8547bc430450b40de643"></script>
 </body>
 </html>
+ 
