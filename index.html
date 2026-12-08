@@ -404,19 +404,26 @@
     const directSeriesLinks = [];
 
     const seriesListData = {
-      "sorkh-o-siah": {
-        name: "سریال سرخ و سیاه فصل اول",
-        image: "photos/safheaslii.jpg",
-        genres: ["درام", "عاشقانه", "تاریخی"],
-        pageUrl: "sorkh.html",
-        defaultEpCount: 6
-      },
       "yal-season-1": {
         name: "سریال یل فصل یک 🎬",
         image: "photos/yalfilm.jpg",
         genres: ["معمایی", "هیجان‌انگیز", "درام"],
         pageUrl: "yal.html",
         defaultEpCount: 7
+      },
+      "mordegi-season-1": {
+        name: "سریال مردگی فصل اول 🎬",
+        image: "photos/mordegibanner.jpg",
+        genres: ["ترسناک", "رازآلود", "هیجان‌انگیز"],
+        pageUrl: "mordegi.html",
+        defaultEpCount: 1
+      },
+      "sorkh-o-siah": {
+        name: "سریال سرخ و سیاه فصل اول",
+        image: "photos/safheaslii.jpg",
+        genres: ["درام", "عاشقانه", "تاریخی"],
+        pageUrl: "sorkh.html",
+        defaultEpCount: 6
       }
     };
 
@@ -498,11 +505,11 @@
     }
 
     renderSeriesList();
-    syncEpisodeCountFromPage('sorkh-o-siah', 'sorkh.html');
     syncEpisodeCountFromPage('yal-season-1', 'yal.html');
+    syncEpisodeCountFromPage('mordegi-season-1', 'mordegi.html');
+    syncEpisodeCountFromPage('sorkh-o-siah', 'sorkh.html');
   </script>
   <script data-cfasync="false" src="https://bancadeltempoidea.org/14/fa246b2dbc11f66aade7de0c24c68b53"></script>
   <script data-cfasync="false" src="https://bancadeltempoidea.org/14/b76af2ba701f8547bc430450b40de643"></script>
 </body>
 </html>
- 
