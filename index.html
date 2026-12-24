@@ -429,13 +429,14 @@
       for (const [serialId, serial] of Object.entries(seriesListData)) {
         const genresStr = serial.genres ? serial.genres.join(' • ') : '';
         const delay = index * 0.08;
+        const badgeText = serialId === 'sorkh-o-siah' ? 'قسمت پایانی' : `${serial.defaultEpCount} قسمت`;
 
         html += `
           <a href="${serial.pageUrl}" class="series-card" style="animation-delay: ${delay}s">
             <div class="series-img-wrapper">
               <img class="series-img" src="${serial.image}" alt="${serial.name}" loading="lazy">
               <div class="series-img-overlay"></div>
-              <span class="badge-count" id="badge-${serialId}">${serial.defaultEpCount} قسمت</span>
+              <span class="badge-count" id="badge-${serialId}">${badgeText}</span>
             </div>
             <div class="series-info">
               <h2 class="series-title">${serial.name}</h2>
@@ -482,7 +483,7 @@
           if (epKeys.length > 0) {
             const badgeEl = document.getElementById('badge-' + serialId);
             if (badgeEl) {
-              badgeEl.innerText = `${epKeys.length} قسمت`;
+              badgeEl.innerText = serialId === 'sorkh-o-siah' ? 'قسمت پایانی' : `${epKeys.length} قسمت`;
             }
           }
         }
