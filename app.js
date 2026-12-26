@@ -1,0 +1,222 @@
+(() => {
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const url = u => /^\s*(javascript|data|vbscript):/i.test(u || '') ? '#' : esc(u);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const el = { title: $('.title'), subtitle: $('.subtitle'), footer: $('.site-footer'), brand: $('.cinema-brand') };
+let data = { title: el.title.textContent.trim(), subtitle: el.subtitle.textContent.trim(),
+  footer: el.footer.textContent.trim(), cardW: 140, cardH: 200, rows: [] };
+let password = '', loaded = false;
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.cinema-brand{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+#rows{display:flex;flex-direction:column;gap:18px}
+.row-name{font-size:1.05rem;margin-bottom:8px}
+.strip{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px}
+.mini{flex:0 0 var(--w);background:var(--bg-surface);border:1px solid var(--glass-border);border-radius:16px;overflow:hidden;cursor:pointer}
+.mini .pic{position:relative;height:var(--h)}
+.mini img{width:100%;height:100%;object-fit:cover}
+.mini .badge-count{left:auto;right:8px;top:8px;padding:3px 9px}
+.mini div.info{padding:8px}.mini b{display:block;font-size:.85rem}
+.sheet{position:fixed;inset:0;z-index:50;background:var(--bg-dark);overflow-y:auto;padding:14px}
+.sheet>div{max-width:480px;margin:auto;display:flex;flex-direction:column;gap:12px}
+.ep{position:relative;display:flex;align-items:center;gap:10px;padding:10px;background:var(--bg-surface);border:1px solid var(--glass-border);border-radius:16px}
+.ep img{width:96px;height:68px;object-fit:cover;border-radius:10px}
+.ep .name{flex:1;min-width:0;font-size:.9rem}.ep .acts{display:flex;flex-direction:column;gap:6px}
+.new{position:absolute;top:-8px;left:8px;background:var(--crimson-red);font-size:.65rem;padding:2px 8px;border-radius:20px;animation:beat 1.2s infinite}
+@keyframes beat{50%{transform:scale(1.18)}}
+.btn{background:#1b202b;color:#fff;border:1px solid var(--glass-border);border-radius:10px;padding:8px 12px;font-size:.8rem;text-decoration:none;text-align:center;cursor:pointer}
+.btn.red{background:var(--crimson-red)}
+.sheet input{width:100%;background:#12151c;color:#fff;border:1px solid var(--glass-border);border-radius:10px;padding:10px}
+.box{border:1px solid var(--glass-border);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.box[hidden]{display:none}
+.line{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+</style>`);
+
+const rowsBox = document.createElement('section');
+rowsBox.id = 'rows';
+$('#series-view').after(rowsBox);
+
+async function api(path, body) {
+  const r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+  const j = await r.json().catch(() => ({ error: 'سرور پاسخ نداد (' + r.status + ')' }));
+  if (!r.ok || j.error) throw new Error(j.error);
+  return j;
+}
+
+function render() {
+  el.title.textContent = data.title;
+  el.subtitle.textContent = data.subtitle;
+  el.footer.textContent = data.footer;
+  rowsBox.style.cssText = `--w:${+data.cardW}px;--h:${+data.cardH}px`;
+  rowsBox.innerHTML = data.rows.filter(r => r.series.length).map(r => `<div>
+    ${r.name ? `<h2 class="row-name">${esc(r.name)}</h2>` : ''}
+    <div class="strip">${r.series.map(s => `<article class="mini" data-id="${s.id}" tabindex="0">
+      <div class="pic"><img src="${url(s.image)}" alt="${esc(s.name)}" loading="lazy"><span class="badge-count">${+s.count} قسمت</span></div>
+      <div class="info"><b>${esc(s.name)}</b><span class="series-meta">${esc(s.genres)}</span></div>
+    </article>`).join('')}</div></div>`).join('');
+}
+
+function sheet(title) {
+  const s = document.createElement('div');
+  s.className = 'sheet';
+  s.innerHTML = `<div><div class="line"><h2>${esc(title)}</h2><button class="btn">بستن</button></div><div class="body box" style="border:0;padding:0"></div></div>`;
+  $('button', s).onclick = () => { s.remove(); if (!$('.sheet')) document.body.style.overflow = ''; };
+  document.body.append(s);
+  document.body.style.overflow = 'hidden';
+  return $('.body', s);
+}
+
+/* ---------- لیست قسمت‌ها ---------- */
+function openSeries(s) {
+  const body = sheet(s.name);
+  const eps = [...s.episodes].sort((a, b) => b.number - a.number);
+  body.innerHTML = eps.map((e, i) => `<div class="ep">${i ? '' : '<span class="new">قسمت جدید</span>'}
+    <img src="${url(e.image)}" alt="">
+    <div class="name"><b>${esc(e.name)}</b><div class="series-meta">قسمت ${+e.number}</div></div>
+    <div class="acts"><a class="btn red" href="${url(e.watch)}" target="_blank" rel="noopener">تماشا</a><button class="btn" data-i="${i}">دانلود</button></div>
+  </div>`).join('') || '<p class="loading-text">هنوز قسمتی اضافه نشده است.</p>';
+  body.onclick = ev => {
+    const i = ev.target.dataset.i;
+    if (i === undefined) return;
+    const e = eps[i];
+    sheet('دانلود ' + e.name).innerHTML = (e.qualities.length ? e.qualities : [{ q: 'دانلود' }]).map(q =>
+      `<a class="btn" target="_blank" rel="noopener" href="${url(q.link || e.download)}">${esc(q.q)} ${q.size ? `(${esc(q.size)} ${q.unit})` : ''}</a>`).join('');
+  };
+}
+rowsBox.onclick = rowsBox.onkeydown = ev => {
+  if (ev.type === 'keydown' && ev.key !== 'Enter') return;
+  const c = ev.target.closest('.mini');
+  if (c) openSeries(data.rows.flatMap(r => r.series).find(s => s.id === c.dataset.id));
+};
+
+/* ---------- فرم عمومی ---------- */
+async function upload(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = bmp.width * k; c.height = bmp.height * k;
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return (await api('imgdb', { password, image: c.toDataURL('image/jpeg', .85).split(',')[1] })).url;
+}
+async function save() { await api('firedb', { action: 'save', password, data }); render(); }
+
+// fields: [کلید, برچسب, نوع, اختیاری؟]
+function form(title, fields, obj, done, extra) {
+  const body = sheet(title);
+  body.innerHTML = fields.map(([k, label, type = 'text']) => `<label>${label}
+    <input name="${k}" type="${type}" ${type === 'file' ? 'accept="image/*"' : `value="${esc(obj[k])}"`}></label>`).join('')
+    + '<div class="extra box" hidden></div><button class="btn red ok">ذخیره</button>';
+  const collect = extra && extra($('.extra', body));
+  const ok = $('.ok', body);
+  ok.onclick = async () => {
+    ok.disabled = true; ok.textContent = 'در حال ذخیره…';
+    try {
+      const out = {};
+      for (const [k, label, type, optional] of fields) {
+        const input = $(`[name=${k}]`, body);
+        if (type === 'file') out[k] = input.files[0] ? await upload(input.files[0]) : obj[k];
+        else out[k] = input.value.trim();
+        if (!out[k] && !optional) throw new Error(label + ' الزامی است');
+      }
+      if (collect) Object.assign(out, collect());
+      done(out);
+      await save();
+      body.parentElement.querySelector('button').click();
+    } catch (e) {
+      alert(e.message);
+      ok.disabled = false; ok.textContent = 'ذخیره';
+    }
+  };
+}
+
+function qualities(e) {
+  return box => {
+    box.hidden = false;
+    box.innerHTML = '<b>کیفیت‌ها</b><button class="btn">افزودن کیفیت</button>';
+    const addBtn = $('button', box);
+    const add = (q = {}) => addBtn.insertAdjacentHTML('beforebegin', `<div class="q box">
+      <input placeholder="کیفیت (مثلا 720p)" value="${esc(q.q)}"><input placeholder="حجم" type="number" value="${esc(q.size)}">
+      <select class="btn"><option>MB</option><option ${q.unit === 'KB' ? 'selected' : ''}>KB</option></select>
+      <input placeholder="لینک این کیفیت (خالی = لینک دانلود اصلی)" value="${esc(q.link)}">
+      <button class="btn" onclick="this.parentElement.remove()">حذف کیفیت</button></div>`);
+    (e.qualities || []).forEach(add);
+    addBtn.onclick = () => add();
+    return () => ({ qualities: [...box.querySelectorAll('.q')].map(d => {
+      const [q, size, link] = [...d.querySelectorAll('input')].map(i => i.value.trim());
+      return { q, size, link, unit: $('select', d).value };
+    }).filter(x => x.q) });
+  };
+}
+
+function askPassword(title, run) {
+  const body = sheet(title);
+  body.innerHTML = '<input type="password" placeholder="رمز عبور"><button class="btn red">تأیید</button>';
+  $('button', body).onclick = async () => {
+    try { await run($('input', body).value); body.parentElement.querySelector('button').click(); }
+    catch (e) { alert(e.message); }
+  };
+  $('input', body).focus();
+}
+
+/* ---------- پنل مدیریت ---------- */
+function admin() {
+  const body = sheet('پنل مدیریت');
+  let actions = [];
+  const b = (text, fn) => `<button class="btn" data-a="${actions.push(fn) - 1}">${text}</button>`;
+  const commit = async () => { try { await save(); } catch (e) { alert(e.message); } draw(); };
+  const remove = (list, item) => async () => { if (confirm('حذف شود؟')) { list.splice(list.indexOf(item), 1); await commit(); } };
+  // بعد از ذخیره فرم، پنل دوباره ساخته می‌شود
+  const edit = (title, fields, obj, done, extra) => () => form(title, fields, obj, o => { done(o); setTimeout(draw, 0); }, extra);
+
+  const upsert = (list, item) => o => { Object.assign(item, o); if (!list.includes(item)) list.push(item); };
+  const rowForm = r => { const item = r || { series: [] }; return edit('ردیف', [['name', 'نام ردیف (اختیاری)', 'text', true]], item, upsert(data.rows, item)); };
+  const seriesForm = (r, x) => { const item = x || { id: uid(), episodes: [] };
+    return edit('سریال', [['image', 'عکس', 'file'], ['name', 'نام'], ['count', 'تعداد قسمت‌ها', 'number'], ['genres', 'ژانرها (اختیاری)', 'text', true]], item, upsert(r.series, item)); };
+  const epForm = (x, e) => () => { const item = e || {};
+    edit('قسمت', [['name', 'نام قسمت'], ['number', 'شماره قسمت', 'number'], ['image', 'عکس قسمت', 'file'], ['download', 'لینک دانلود'], ['watch', 'لینک تماشا']], item, upsert(x.episodes, item), qualities(item))(); };
+
+  function draw() {
+    actions = [];
+    body.innerHTML = b('ویرایش متن‌ها و اندازه کارت', edit('تنظیمات', [['title', 'عنوان سایت'], ['subtitle', 'متن زیر عنوان'], ['footer', 'متن پایین صفحه'], ['cardW', 'عرض کارت (پیکسل)', 'number'], ['cardH', 'ارتفاع عکس کارت (پیکسل)', 'number']], data, o => Object.assign(data, o)))
+      + b('تغییر رمز عبور', () => askPassword('رمز جدید (حداقل ۶ حرف)', async n => {
+        await api('firedb', { action: 'changePassword', password, newPassword: n }); password = n; alert('رمز تغییر کرد');
+      }))
+      + b('افزودن ردیف', rowForm())
+      + data.rows.map((r, i) => `<div class="box"><div class="line"><b>${esc(r.name || 'ردیف ' + (i + 1))}</b><span>${b('ویرایش', rowForm(r))} ${b('حذف', remove(data.rows, r))}</span></div>
+        ${b('افزودن سریال', seriesForm(r))}
+        ${r.series.map(s => `<div class="box"><div class="line"><b>${esc(s.name)}</b><span>${b('ویرایش', seriesForm(r, s))} ${b('حذف', remove(r.series, s))}</span></div>
+          ${b('افزودن قسمت', epForm(s))}
+          ${s.episodes.map(e => `<div class="line"><span>${+e.number}. ${esc(e.name)}</span><span>${b('ویرایش', epForm(s, e))} ${b('حذف', remove(s.episodes, e))}</span></div>`).join('')}
+        </div>`).join('')}</div>`).join('');
+  }
+  body.onclick = ev => { const a = ev.target.dataset.a; if (a !== undefined) actions[a](); };
+  draw();
+}
+
+/* ---------- نگه داشتن ۳ ثانیه روی آیکون ---------- */
+let timer;
+const cancel = () => clearTimeout(timer);
+el.brand.addEventListener('pointerdown', () => {
+  cancel();
+  timer = setTimeout(() => askPassword('ورود مدیر', async p => {
+    await api('firedb', { action: 'login', password: p });
+    password = p;
+    if (!loaded) await load();
+    if (!loaded) throw new Error('اطلاعات بارگذاری نشد');
+    setTimeout(admin, 0);
+  }), 3000);
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach(t => el.brand.addEventListener(t, cancel));
+el.brand.addEventListener('contextmenu', e => e.preventDefault());
+
+// تا وقتی اطلاعات بارگذاری نشده پنل باز نمی‌شود تا چیزی بازنویسی نشود
+async function load() {
+  try {
+    const j = await api('firedb');
+    if (j.data) data = { ...data, ...j.data };
+    loaded = true; render();
+  } catch (e) { console.error(e); }
+}
+load();
+})();
