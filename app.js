@@ -52,7 +52,7 @@ function render() {
   rowsBox.innerHTML = data.rows.filter(r => r.series.length).map(r => `<div>
     ${r.name ? `<h2 class="row-name">${esc(r.name)}</h2>` : ''}
     <div class="strip">${r.series.map(s => `<article class="mini" data-id="${s.id}" tabindex="0">
-      <div class="pic"><img src="${url(s.image)}" alt="${esc(s.name)}" loading="lazy"><span class="badge-count">${+s.count} قسمت</span></div>
+      <div class="pic"><img src="${url(s.image)}" alt="${esc(s.name)}" decoding="async"><span class="badge-count">${+s.count} قسمت</span></div>
       <div class="info"><b>${esc(s.name)}</b><span class="series-meta">${esc(s.genres)}</span></div>
     </article>`).join('')}</div></div>`).join('');
 }
@@ -93,13 +93,13 @@ rowsBox.onclick = rowsBox.onkeydown = ev => {
 /* ---------- فرم عمومی ---------- */
 async function upload(file) {
   const bmp = await createImageBitmap(file);
-  const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+  const k = Math.min(1, 700 / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
   c.width = bmp.width * k; c.height = bmp.height * k;
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   return (await api('imgdb', { password, image: c.toDataURL('image/jpeg', .85).split(',')[1] })).url;
 }
-async function save() { await api('firedb', { action: 'save', password, data }); render(); }
+async function save() { await api('firedb', { action: 'save', password, data }); remember(); render(); }
 
 // fields: [کلید, برچسب, نوع, اختیاری؟]
 function form(title, fields, obj, done, extra) {
@@ -202,8 +202,7 @@ el.brand.addEventListener('pointerdown', () => {
   timer = setTimeout(() => askPassword('ورود مدیر', async p => {
     await api('firedb', { action: 'login', password: p });
     password = p;
-    if (!loaded) await load();
-    if (!loaded) throw new Error('اطلاعات بارگذاری نشد');
+    await load(true); // پنل همیشه با آخرین اطلاعات باز می‌شود
     setTimeout(admin, 0);
   }), 3000);
 });
@@ -211,12 +210,20 @@ el.brand.addEventListener('pointerdown', () => {
 el.brand.addEventListener('contextmenu', e => e.preventDefault());
 
 // تا وقتی اطلاعات بارگذاری نشده پنل باز نمی‌شود تا چیزی بازنویسی نشود
-async function load() {
-  try {
-    const j = await api('firedb');
-    if (j.data) data = { ...data, ...j.data };
-    loaded = true; render();
-  } catch (e) { console.error(e); }
+async function load(fresh) {
+  let j = fresh ? null : await window.siteData;
+  if (!j || j.error) j = await api(fresh ? 'firedb?t=' + Date.now() : 'firedb');
+  if (!fresh && loaded) return;
+  if (j.data) data = { ...data, ...j.data };
+  loaded = true; remember(); render();
 }
-load();
+function remember() { try { localStorage.setItem('siteData', JSON.stringify(data)); } catch (e) {} }
+
+// اول نسخه ذخیره‌شده در مرورگر فوراً نمایش داده می‌شود، بعد نسخه جدید
+try {
+  const c = JSON.parse(localStorage.getItem('siteData'));
+  if (c) { data = { ...data, ...c }; render(); }
+} catch (e) {}
+load().catch(console.error);
 })();
+ 
