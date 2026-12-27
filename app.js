@@ -31,6 +31,29 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .box{border:1px solid var(--glass-border);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}
 .box[hidden]{display:none}
 .line{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ep-head{display:flex;flex-direction:column-reverse;align-items:center;gap:14px;text-align:center}
+.ep-back{background:rgba(18,22,30,.85);border:1px solid var(--glass-border-glow);color:#fff;padding:10px 20px;border-radius:30px;font-size:.88rem;font-weight:700;cursor:pointer}
+.ep-list{display:flex;flex-direction:column;gap:16px}
+.ep-card{background:var(--card-bg);border:1px solid var(--glass-border);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 25px rgba(0,0,0,.4)}
+.ep-top{display:flex;gap:12px;align-items:center}
+.ep-img{width:95px;height:65px;object-fit:cover;border-radius:12px;background:#1a202c;flex-shrink:0}
+.ep-details{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.ep-num{font-size:.72rem;color:#10b981;font-weight:800}
+.ep-name{font-size:.98rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ep-new{background:linear-gradient(135deg,#ff1e43,#c80d2e);font-size:.72rem;font-weight:800;padding:4px 10px;border-radius:20px;flex-shrink:0;animation:epBeat 1.4s infinite ease-in-out}
+@keyframes epBeat{0%,100%{transform:scale(1);box-shadow:0 0 10px rgba(255,30,67,.4)}50%{transform:scale(1.08);box-shadow:0 0 18px rgba(255,30,67,.8)}}
+.ep-actions{display:flex;gap:10px}
+.ep-btn{flex:1;display:flex;justify-content:center;align-items:center;gap:7px;padding:10px 0;border-radius:12px;font-size:.82rem;font-weight:700;text-decoration:none;cursor:pointer;color:#fff;border:0}
+.ep-btn:active{transform:scale(.96)}
+.ep-btn svg{width:16px;height:16px;fill:currentColor}
+.ep-dl{background:rgba(255,255,255,.05);border:1px solid var(--glass-border);color:var(--accent-silver)}
+.ep-play{background:linear-gradient(135deg,#ff1e43,#c80d2e);box-shadow:0 4px 15px var(--crimson-glow)}
+.ep-modal{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.82);backdrop-filter:blur(12px);display:flex;justify-content:center;align-items:flex-end;padding:12px}
+.ep-modal-box{width:100%;max-width:480px;max-height:85vh;overflow-y:auto;background:#0f1218;border:1px solid var(--glass-border-glow);border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:10px}
+.ep-modal-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--glass-border);padding-bottom:12px}
+.ep-close{width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:var(--text-sub);cursor:pointer}
+.ep-quality{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:rgba(255,255,255,.03);border:1px solid var(--glass-border);border-radius:16px;text-decoration:none;color:var(--text-main)}
+.ep-quality span{color:var(--crimson-red);font-weight:800;font-size:.85rem}
 </style>`);
 
 const rowsBox = document.createElement('section');
@@ -67,22 +90,46 @@ function sheet(title) {
   return $('.body', s);
 }
 
-/* ---------- لیست قسمت‌ها ---------- */
+/* ---------- لیست قسمت‌ها (هم‌ظاهر با صفحه سرخ و سیاه) ---------- */
+const icon = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+const DL = 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z', PLAY = 'M8 5v14l11-7z';
+
 function openSeries(s) {
   const body = sheet(s.name);
   const eps = [...s.episodes].sort((a, b) => b.number - a.number);
-  body.innerHTML = eps.map((e, i) => `<div class="ep">${i ? '' : '<span class="new">قسمت جدید</span>'}
-    <img src="${url(e.image)}" alt="">
-    <div class="name"><b>${esc(e.name)}</b><div class="series-meta">قسمت ${+e.number}</div></div>
-    <div class="acts"><a class="btn red" href="${url(e.watch)}" target="_blank" rel="noopener">تماشا</a><button class="btn" data-i="${i}">دانلود</button></div>
+  const head = body.previousElementSibling;
+  head.className = 'ep-head';
+  head.querySelector('button').className = 'ep-back';
+  head.querySelector('button').textContent = '→ بازگشت به لیست سریال‌ها';
+  body.className = 'body ep-list';
+  body.removeAttribute('style');
+  body.innerHTML = eps.map((e, i) => `<div class="ep-card">
+    <div class="ep-top">
+      <img class="ep-img" src="${url(e.image)}" alt="" loading="lazy">
+      <div class="ep-details"><span class="ep-num">قسمت ${+e.number}</span><h3 class="ep-name">${esc(e.name)}</h3></div>
+      ${i ? '' : '<span class="ep-new">قسمت جدید</span>'}
+    </div>
+    <div class="ep-actions">
+      <button class="ep-btn ep-dl" data-i="${i}">${icon(DL)} دانلود</button>
+      <a class="ep-btn ep-play" href="${url(e.watch)}" target="_blank" rel="noopener">${icon(PLAY)} تماشا</a>
+    </div>
   </div>`).join('') || '<p class="loading-text">هنوز قسمتی اضافه نشده است.</p>';
   body.onclick = ev => {
-    const i = ev.target.dataset.i;
-    if (i === undefined) return;
-    const e = eps[i];
-    sheet('دانلود ' + e.name).innerHTML = (e.qualities.length ? e.qualities : [{ q: 'دانلود' }]).map(q =>
-      `<a class="btn" target="_blank" rel="noopener" href="${url(q.link || e.download)}">${esc(q.q)} ${q.size ? `(${esc(q.size)} ${q.unit})` : ''}</a>`).join('');
+    const btn = ev.target.closest('[data-i]');
+    if (btn) openDownload(eps[btn.dataset.i]);
   };
+}
+
+function openDownload(e) {
+  const m = document.createElement('div');
+  m.className = 'ep-modal';
+  m.innerHTML = `<div class="ep-modal-box">
+    <div class="ep-modal-head"><b>دانلود ${esc(e.name)}</b><button class="ep-close">✕</button></div>
+    ${(e.qualities.length ? e.qualities : [{ q: 'دانلود' }]).map(q => `<a class="ep-quality" target="_blank" rel="noopener" href="${url(q.link || e.download)}">
+      <b>کیفیت ${esc(q.q)}</b><span>${q.size ? esc(q.size) + ' ' + (q.unit === 'KB' ? 'KB' : 'MB') : ''}</span></a>`).join('')}
+  </div>`;
+  m.onclick = ev => { if (ev.target === m || ev.target.closest('.ep-close')) m.remove(); };
+  document.body.append(m);
 }
 rowsBox.onclick = rowsBox.onkeydown = ev => {
   if (ev.type === 'keydown' && ev.key !== 'Enter') return;
@@ -226,4 +273,3 @@ try {
 } catch (e) {}
 load().catch(console.error);
 })();
- 
