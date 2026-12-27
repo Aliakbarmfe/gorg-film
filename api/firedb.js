@@ -38,6 +38,7 @@ module.exports = async (req, res) => {
   try {
     if (req.method === 'GET') {
       const raw = await db('content');
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=86400');
       return res.status(200).json({ data: raw ? JSON.parse(raw) : null });
     }
     const { action, password, data, newPassword } = req.body || {};
@@ -54,4 +55,3 @@ module.exports = async (req, res) => {
   }
 };
 module.exports.checkPassword = checkPassword;
- 
