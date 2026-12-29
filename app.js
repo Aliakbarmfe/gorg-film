@@ -60,6 +60,16 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .ep-close{width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:var(--text-sub);cursor:pointer}
 .ep-quality{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:rgba(255,255,255,.03);border:1px solid var(--glass-border);border-radius:16px;text-decoration:none;color:var(--text-main)}
 .ep-quality span{color:var(--crimson-red);font-weight:800;font-size:.85rem}
+.show{background:var(--card-bg);border:1px solid var(--glass-border);border-radius:24px;padding:12px;display:flex;flex-direction:column;gap:12px}
+.show-box{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#090b0f;cursor:pointer}
+.show-box video{width:100%;height:100%;object-fit:cover}
+.show-play{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;border:1.5px solid var(--glass-border-glow);background:rgba(15,18,25,.82);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.show-play svg{width:28px;height:28px;fill:#fff}
+.show-loader{position:absolute;top:calc(50% - 24px);left:calc(50% - 24px);width:48px;height:48px;border:4px solid rgba(255,255,255,.18);border-top-color:var(--crimson-red);border-radius:50%;animation:spin .85s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.show-play[hidden],.show-loader[hidden]{display:none}
+.show-next{flex:none;padding:12px}
+.sheet input[type=checkbox]{width:22px;height:22px;margin:6px;vertical-align:middle;accent-color:var(--crimson-red)}
 </style>`);
 
 const rowsBox = document.createElement('section');
@@ -120,10 +130,37 @@ function openSeries(s) {
       <a class="ep-btn ep-play" href="${url(e.watch)}" target="_blank" rel="noopener">${icon(PLAY)} تماشا</a>
     </div>
   </div>`).join('') || '<p class="loading-text">هنوز قسمتی اضافه نشده است.</p>';
+  addShowcase(body, s);
   body.onclick = ev => {
     const btn = ev.target.closest('[data-i]');
     if (btn) openDownload(eps[btn.dataset.i]);
   };
+}
+
+// اگر لینک معمولی گیت‌هاب (blob) داده شود به raw تبدیل می‌شود
+const rawLink = u => u.replace(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:blob|raw)\//, 'https://raw.githubusercontent.com/$1/');
+
+function addShowcase(body, s) {
+  const hasVideo = s.video && s.videoOn !== false;
+  if (!hasVideo && !s.continueLink) return;
+  body.insertAdjacentHTML('afterbegin', `<div class="show">
+    ${hasVideo ? `<div class="show-box"><video loop playsinline preload="none" controlsList="nodownload noplaybackrate" disablePictureInPicture></video>
+      <button type="button" class="show-play" aria-label="پخش فیلم">${icon(PLAY)}</button><div class="show-loader" hidden></div></div>` : ''}
+    ${s.continueLink ? `<a class="ep-btn ep-play show-next" target="_blank" rel="noopener" href="${url(s.continueLink)}">ادامه تماشا</a>` : ''}
+  </div>`);
+  if (!hasVideo) return;
+  const box = $('.show-box', body), vid = $('video', box), play = $('.show-play', box), loader = $('.show-loader', box);
+  const state = (loading, button) => { loader.hidden = !loading; play.hidden = !button; };
+  box.onclick = () => {
+    if (!vid.paused) return vid.pause();
+    if (!vid.src || vid.error) vid.src = rawLink(s.video);
+    state(true, false);
+    vid.play().catch(() => state(false, true));
+  };
+  vid.onwaiting = () => { if (!vid.paused) state(true, false); };
+  vid.onplaying = () => state(false, false);
+  vid.onpause = () => state(false, true);
+  vid.onerror = () => { state(false, true); alert('فیلم بارگذاری نشد. لینک یا فرمت آن را بررسی کنید.'); };
 }
 
 function openDownload(e) {
@@ -158,7 +195,7 @@ async function save() { await api('firedb', { action: 'save', password, data });
 function form(title, fields, obj, done, extra) {
   const body = sheet(title);
   body.innerHTML = fields.map(([k, label, type = 'text']) => `<label>${label}
-    <input name="${k}" type="${type}" ${type === 'file' ? 'accept="image/*"' : `value="${esc(obj[k])}"`}></label>`).join('')
+    <input name="${k}" type="${type}" ${type === 'file' ? 'accept="image/*"' : type === 'checkbox' ? (obj[k] === false ? '' : 'checked') : `value="${esc(obj[k])}"`}></label>`).join('')
     + '<div class="extra box" hidden></div><button class="btn red ok">ذخیره</button>';
   const collect = extra && extra($('.extra', body));
   const ok = $('.ok', body);
@@ -169,6 +206,7 @@ function form(title, fields, obj, done, extra) {
       for (const [k, label, type, optional] of fields) {
         const input = $(`[name=${k}]`, body);
         if (type === 'file') out[k] = input.files[0] ? await upload(input.files[0]) : obj[k];
+        else if (type === 'checkbox') out[k] = input.checked;
         else out[k] = input.value.trim();
         if (!out[k] && !optional) throw new Error(label + ' الزامی است');
       }
@@ -225,7 +263,9 @@ function admin() {
   const upsert = (list, item) => o => { Object.assign(item, o); if (!list.includes(item)) list.push(item); };
   const rowForm = r => { const item = r || { series: [] }; return edit('ردیف', [['name', 'نام ردیف (اختیاری)', 'text', true]], item, upsert(data.rows, item)); };
   const seriesForm = (r, x) => { const item = x || { id: uid(), episodes: [] };
-    return edit('سریال', [['image', 'عکس', 'file'], ['name', 'نام'], ['count', 'تعداد قسمت‌ها', 'number'], ['genres', 'ژانرها (اختیاری)', 'text', true]], item, upsert(r.series, item)); };
+    return edit('سریال', [['image', 'عکس', 'file'], ['name', 'نام'], ['count', 'تعداد قسمت‌ها', 'number'], ['genres', 'ژانرها (اختیاری)', 'text', true],
+      ['video', 'لینک raw فیلم (اختیاری)', 'text', true], ['videoOn', 'نمایش فیلم', 'checkbox', true],
+      ['continueLink', 'لینک دکمه ادامه تماشا (خالی = بدون دکمه)', 'text', true]], item, upsert(r.series, item)); };
   const epForm = (x, e) => () => { const item = e || {};
     edit('قسمت', [['name', 'نام قسمت'], ['number', 'شماره قسمت', 'number'], ['image', 'عکس قسمت', 'file'], ['download', 'لینک دانلود'], ['watch', 'لینک تماشا']], item, upsert(x.episodes, item), qualities(item))(); };
 
