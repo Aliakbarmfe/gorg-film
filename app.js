@@ -3,6 +3,11 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const url = u => /^\s*(javascript|data|vbscript):/i.test(u || '') ? '#' : esc(u);
 const pic = u => /^https:\/\/(i\.ibb\.co|raw\.githubusercontent\.com)\//.test(u || '') ? '/api/img?u=' + encodeURIComponent(u) : url(u);
+// اگر مسیر سایت نشد، عکس مستقیم از لینک اصلی خوانده می‌شود
+document.addEventListener('error', ev => {
+  const i = ev.target;
+  if (i.tagName === 'IMG' && i.src.includes('/api/img?u=')) i.src = new URL(i.src).searchParams.get('u');
+}, true);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const el = { title: $('.title'), subtitle: $('.subtitle'), footer: $('.site-footer'), brand: $('.cinema-brand') };
 let data = { title: el.title.textContent.trim(), subtitle: el.subtitle.textContent.trim(),
@@ -274,4 +279,3 @@ try {
 } catch (e) {}
 load().catch(console.error);
 })();
- 
