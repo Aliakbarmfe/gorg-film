@@ -2,6 +2,7 @@
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const url = u => /^\s*(javascript|data|vbscript):/i.test(u || '') ? '#' : esc(u);
+const pic = u => /^https:\/\/(i\.ibb\.co|raw\.githubusercontent\.com)\//.test(u || '') ? '/api/img?u=' + encodeURIComponent(u) : url(u);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const el = { title: $('.title'), subtitle: $('.subtitle'), footer: $('.site-footer'), brand: $('.cinema-brand') };
 let data = { title: el.title.textContent.trim(), subtitle: el.subtitle.textContent.trim(),
@@ -58,7 +59,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 
 const rowsBox = document.createElement('section');
 rowsBox.id = 'rows';
-$('#series-view').after(rowsBox);
+$('#series-view').before(rowsBox);
 
 async function api(path, body) {
   const r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
@@ -75,7 +76,7 @@ function render() {
   rowsBox.innerHTML = data.rows.filter(r => r.series.length).map(r => `<div>
     ${r.name ? `<h2 class="row-name">${esc(r.name)}</h2>` : ''}
     <div class="strip">${r.series.map(s => `<article class="mini" data-id="${s.id}" tabindex="0">
-      <div class="pic"><img src="${url(s.image)}" alt="${esc(s.name)}" decoding="async"><span class="badge-count">${+s.count} قسمت</span></div>
+      <div class="pic"><img src="${pic(s.image)}" alt="${esc(s.name)}" decoding="async"><span class="badge-count">${+s.count} قسمت</span></div>
       <div class="info"><b>${esc(s.name)}</b><span class="series-meta">${esc(s.genres)}</span></div>
     </article>`).join('')}</div></div>`).join('');
 }
@@ -105,7 +106,7 @@ function openSeries(s) {
   body.removeAttribute('style');
   body.innerHTML = eps.map((e, i) => `<div class="ep-card">
     <div class="ep-top">
-      <img class="ep-img" src="${url(e.image)}" alt="" loading="lazy">
+      <img class="ep-img" src="${pic(e.image)}" alt="" loading="lazy">
       <div class="ep-details"><span class="ep-num">قسمت ${+e.number}</span><h3 class="ep-name">${esc(e.name)}</h3></div>
       ${i ? '' : '<span class="ep-new">قسمت جدید</span>'}
     </div>
@@ -273,3 +274,4 @@ try {
 } catch (e) {}
 load().catch(console.error);
 })();
+ 
